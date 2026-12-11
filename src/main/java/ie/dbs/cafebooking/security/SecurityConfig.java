@@ -32,10 +32,18 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // Public resources
                 .requestMatchers("/css/**", "/js/**", "/login", "/error").permitAll()
+                .requestMatchers("/forgot-password", "/reset-password").permitAll()
+                .requestMatchers("/actuator/health").permitAll()
                 // Manager-only areas
                 .requestMatchers("/users/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/tables/new", "/tables/*/edit").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.POST, "/tables/**").hasRole("ADMIN")
+                // JSON API: any logged-in user may read; only ADMIN may change data
+                // (the access policy from the final lecture).
+                .requestMatchers(HttpMethod.POST, "/api/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PATCH, "/api/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/**").hasRole("ADMIN")
                 // Everything else needs a logged-in user (STAFF or ADMIN)
                 .anyRequest().authenticated()
             )

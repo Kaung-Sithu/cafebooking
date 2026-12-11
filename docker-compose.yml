@@ -29,6 +29,11 @@ services:
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      APP_BASE_URL: http://localhost:8080
+      # First start on an empty database: let Hibernate create the tables
+      DDL_AUTO: update
+      # No mail server in this local setup: reset links are printed in the app log
+      APP_MAIL_ENABLED: "false"
       # Only for local testing over plain http; remove when served over HTTPS
       SERVER_SERVLET_SESSION_COOKIE_SECURE: "false"
 

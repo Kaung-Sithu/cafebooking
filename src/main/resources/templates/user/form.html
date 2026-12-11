@@ -24,6 +24,13 @@
             </div>
 
             <div class="field">
+                <label for="email">Email</label>
+                <input id="email" type="email" maxlength="150" th:field="*{email}" th:errorclass="invalid">
+                <small class="hint">Used for password reset links.</small>
+                <div class="error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></div>
+            </div>
+
+            <div class="field">
                 <label for="password">Temporary password</label>
                 <!-- th:field is not used here so the password is never echoed back into the page -->
                 <input id="password" name="password" type="password" maxlength="72" autocomplete="new-password"

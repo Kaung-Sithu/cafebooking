@@ -1,7 +1,10 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<!-- One template for both Create and Edit: bookingId is only present when editing. -->
-<head th:replace="~{fragments/layout :: head(${bookingId == null ? 'New booking' : 'Edit booking'})}"></head>
+<!-- One template for both Create and Edit: bookingId is only present when editing.
+     Note: the title passed to the fragment must not contain the word "new".
+     Thymeleaf 3.1 blocks "new" inside fragment parameters (it could be used to create
+     Java objects), which caused "Instantiation of new objects ... is forbidden". -->
+<head th:replace="~{fragments/layout :: head(${bookingId == null ? 'Add booking' : 'Edit booking'})}"></head>
 <body>
 <nav th:replace="~{fragments/layout :: navigation('bookings')}"></nav>
 

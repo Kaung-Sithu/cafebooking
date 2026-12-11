@@ -166,6 +166,31 @@ public class BookingService {
         log.warn("Booking {} permanently deleted by {}", id, username);
     }
 
+    // ---------- REST API (same rules, JSON DTOs instead of entities) ----------
+
+    @Transactional(readOnly = true)
+    public List<BookingApiResponse> getBookingsForApi(LocalDate date) {
+        List<Booking> bookings = (date == null)
+                ? bookingRepository.findAllByOrderByBookingDateAscStartTimeAsc()
+                : getBookingsForDate(date);
+        return bookings.stream().map(BookingApiResponse::from).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public BookingApiResponse getBookingForApi(Long id) {
+        return BookingApiResponse.from(getBooking(id));
+    }
+
+    @Transactional
+    public BookingApiResponse createBookingForApi(BookingApiRequest request, String username) {
+        return BookingApiResponse.from(createBooking(request.toBookingForm(), username));
+    }
+
+    @Transactional
+    public BookingApiResponse updateBookingForApi(Long id, BookingApiRequest request, String username) {
+        return BookingApiResponse.from(updateBooking(id, request.toBookingForm(), username));
+    }
+
     // ---------- Rules ----------
 
     private void validateTime(LocalDate date, LocalTime time) {

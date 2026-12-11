@@ -12,26 +12,39 @@ Use it to prepare for the demo and questions.
 | Java Spring Boot backend | `pom.xml`, `CafebookingApplication` |
 | Clear structure / architectural principles | Package-by-feature; Controller → Service → Repository layers; DTOs separate from entities (§2) |
 | Relational database | PostgreSQL via Spring Data JPA / Hibernate (`application.properties`) |
-| Multiple related entities | `Customer`, `CafeTable`, `Booking`, `AppUser`; `Booking` is many-to-one to both `Customer` and `CafeTable` (§3) |
-| CRUD | Customers, tables, bookings (+ create/toggle/delete for users) |
+| Multiple related entities | `Customer`, `CafeTable`, `Booking`, `AppUser`, `PasswordResetToken`; `Booking` is many-to-one to both `Customer` and `CafeTable`; `PasswordResetToken` is many-to-one to `AppUser` (§3) |
+| CRUD | Customers, tables, bookings (+ create/toggle/delete for users) – in the HTML pages and, for bookings, through the REST API |
+| REST API & JSON (Week 7) | `/api/bookings` GET/GET-by-id/POST/PUT/DELETE with request/response DTOs and status codes (§10); `http/booking-api.http` |
 | Input validation | Jakarta Validation on `*Form` DTOs + business rules in services (§4) |
 | Suitable user interface | Thymeleaf templates, shared layout fragment, `style.css` |
 | State management | Login session, session-remembered booking-sheet date, flash messages, booking status lifecycle (§5) |
-| Authentication & authorisation | Spring Security form login, BCrypt, STAFF/ADMIN roles, URL rules + `@PreAuthorize` (§6) |
+| Authentication & authorisation | Spring Security form login, BCrypt, STAFF/ADMIN roles, URL rules + `@PreAuthorize`, forgot/reset password and change password (§6, §11) |
 | Web security controls | CSRF, CSP and other headers, session fixation protection, secure cookies, no stack traces, output escaping (§6) |
 | Error handling & logging | `GlobalExceptionHandler`, custom error pages, SLF4J logging, login event logging (§7) |
-| Debugging & testing | JUnit 5 + Mockito unit tests, MockMvc integration tests, `docs/TESTING.md` (§8) |
+| Debugging & testing | JUnit + Mockito unit tests (Arrange–Act–Assert, normal/boundary/invalid cases), MockMvc integration tests, `.http` API tests, debugging log in `docs/TESTING.md` (§8) |
 | Git | `.gitignore`, README §6, commit history |
-| Deployment configuration | Profiles, environment variables, Dockerfile, docker-compose (README §5) |
+| Deployment configuration | dev/prod profiles, environment variables, `ddl-auto=validate` in prod, `/actuator/health`, Maven Wrapper JAR build, Dockerfile, docker-compose (README §5) |
 
 ---
 
 ## 2. Architecture
 
 ```
-Browser ──HTTP──► Controller ──► Service ──► Repository ──► PostgreSQL
-   ▲               (web)         (rules)     (Spring Data)
-   └── HTML ◄── Thymeleaf template ◄── Model
+Browser (staff)                         API client (IntelliJ HTTP Client / Postman)
+   │  HTML forms, JSESSIONID cookie        │  JSON, same session cookie + CSRF header
+   ▼                                       ▼
+BookingController (@Controller)      BookingApiController (@RestController)
+   │  returns Thymeleaf views              │  returns JSON DTOs (BookingApiResponse)
+   └──────────────┬────────────────────────┘
+                  ▼
+            BookingService  ── the ONE place with the booking rules
+                  ▼
+   BookingRepository / CustomerRepository / CafeTableRepository (Spring Data JPA)
+                  ▼
+              PostgreSQL
+
+Spring Security filter chain sits in front of both controllers.
+HttpSession (server) holds the login and the selected booking-sheet date.
 ```
 
 * **Controller** – handles HTTP only: reads the request, calls the service, chooses
@@ -88,13 +101,23 @@ erDiagram
         varchar created_by
         timestamp created_at
     }
+    APP_USER ||--o{ PASSWORD_RESET_TOKEN : "can request"
     APP_USER {
         bigint id PK
         varchar username UK
         varchar password_hash
         varchar full_name
+        varchar email UK
         varchar role
         boolean enabled
+    }
+    PASSWORD_RESET_TOKEN {
+        bigint id PK
+        bigint user_id FK
+        varchar token_hash UK
+        timestamp expires_at
+        timestamp used_at
+        timestamp created_at
     }
 ```
 
@@ -150,6 +173,24 @@ browser does not submit the form twice.
 
 Session settings: 30-minute timeout, `HttpOnly` and `SameSite=Lax` cookie, `Secure` in prod,
 cookie-only tracking (no `;jsessionid=` in URLs).
+
+**State-management checkpoint (Part 5 lecture) for the selected booking-sheet day**
+
+| Question | Answer |
+|---|---|
+| What must be remembered? | The day a staff member is looking at on the booking sheet |
+| Why across requests? | They open a booking to edit or seat it, and must come back to the same day, not today |
+| Whose is it? | One staff member's browser session only |
+| Mechanism | `HttpSession`, because it is temporary and belongs to one user. It is not business data, so it is not stored in the database. A cookie would also work, but the session keeps the value on the server |
+| Saved / read | Saved in `BookingController.listBookings` when `?date=` is given; read back there and in `showCreateForm` (pre-fills the booking date) |
+| Lifetime | Until logout (session invalidated) or the 30-minute timeout |
+| Isolation | Only the date is stored, under that user's `JSESSIONID`. A second browser or incognito window starts again at today |
+| Security | Non-sensitive. The browser only holds the session ID; the value stays on the server. Dates arriving in `?date=` are type-checked (a bad value gives a 400 page). Permissions never come from session values, only from Spring Security |
+| Inspect | DevTools → Network: `Set-Cookie: JSESSIONID=...` after login (a new ID because of session-fixation protection), then `Cookie: JSESSIONID=...` on every request |
+
+Password reset tokens are **not** stored in the session: they must survive closing the
+browser and be checked from a different device (the email link), so they are kept in
+PostgreSQL with an expiry time.
 
 ---
 
@@ -222,10 +263,87 @@ Injecting `java.time.Clock` instead of calling `LocalDate.now()` directly is wha
 
 ---
 
-## 9. Known limitations / possible improvements
+## 10. REST API (Week 7)
+
+The booking API is a second interface to the same business logic. It does not replace
+the HTML pages.
+
+| Operation | Endpoint | Success | Errors |
+|---|---|---|---|
+| List | `GET /api/bookings` (optional `?date=yyyy-MM-dd`) | 200 + JSON array | 400 bad date |
+| Read one | `GET /api/bookings/{id}` | 200 | 404 |
+| Create | `POST /api/bookings` | 201 + `Location` header | 400 validation / business rule / unknown customer or table |
+| Update | `PUT /api/bookings/{id}` | 200 | 400, 404 |
+| Delete | `DELETE /api/bookings/{id}` | 204 | 404 |
+| Free tables | `GET /api/availability?date=&time=&partySize=` | 200 | 400 |
+
+* **Request DTO** `BookingApiRequest`: customerId, tableId, bookingDate, startTime,
+  partySize, notes. No id, status or createdBy, because the server sets those.
+* **Response DTO** `BookingApiResponse`: ids plus display values (customer name, table
+  number, end time). The JPA entity is never serialised directly.
+* `BookingApiRequest.toBookingForm()` lets the API reuse `BookingService.createBooking` /
+  `updateBooking`, so double-booking, capacity, opening-hours and related-ID checks are
+  identical for both interfaces. Checking that `customerId` exists is the service's job;
+  `@NotNull` only proves a value was sent.
+* `ApiExceptionHandler` (`@RestControllerAdvice` for the `api` package, highest priority)
+  returns JSON errors: `{"status":400,"error":"...","fieldErrors":{...}}`.
+* **Security** (final-lecture policy): any logged-in user may `GET`; `POST/PUT/PATCH/DELETE`
+  need ADMIN; CSRF stays on. A client sends the session cookie and an `X-CSRF-TOKEN`
+  header. `http/booking-api.http` shows the whole sequence. A logged-out client gets 401,
+  and a STAFF user who tries to change data gets 403.
+
+---
+
+## 11. Password hashing, forgot password and change password
+
+**Hashing.** Passwords are stored only as BCrypt hashes (`passwordEncoder.encode`).
+Logins and "current password" checks use `passwordEncoder.matches(raw, hash)`. Two
+encodes of the same password give different hashes because of the random salt, so hashes
+are never compared directly. Hashing is one-way: nobody, including the admin, can read a
+password back. That is why a forgotten password must be **reset**, never "sent".
+
+**Forgot password flow** (`account` package):
+
+1. `/forgot-password`: the user enters a username or email.
+2. `PasswordResetService.requestReset` looks the account up. If it exists, is enabled and
+   has an email, it creates a **256-bit random token** (`SecureRandom`), stores only its
+   **SHA-256 hash** with a **30-minute expiry**, deletes older tokens for that user, and
+   sends the link `APP_BASE_URL/reset-password?token=...`.
+3. The page always shows the same message ("If an account matches..."), so an attacker
+   cannot use it to discover which usernames or emails exist (account enumeration).
+4. `/reset-password?token=...` checks the token is known, unused, unexpired and its
+   account enabled. The new password must follow `PasswordPolicy` and be typed twice.
+   It is BCrypt-hashed and the token is marked **used**, so the link works only once.
+
+| Design decision | Reason |
+|---|---|
+| Store a hash of the token, not the token | A leaked database cannot be used to reset accounts |
+| SHA-256 (not BCrypt) for the token | The token is long and random, so it cannot be guessed; a fast hash allows direct lookup |
+| Link built from `app.base-url`, not the request's Host header | Stops host-header injection (a forged Host would email victims a link to an attacker's site) |
+| Expiry, single use, newest link only | Limits how long a stolen email link is useful |
+| Same message for known and unknown accounts | No account enumeration |
+| Pages are public, CSRF still on | Users who forgot their password are not logged in, but forms still need tokens |
+
+**Email delivery.** `PasswordResetNotifier` has two implementations, chosen with
+`app.mail.enabled`:
+* `ConsolePasswordResetNotifier` (dev, tests): prints the email with the link in the
+  IntelliJ Run console so the feature can be demonstrated without a mail server. Tokens
+  must normally never be logged, so this class is development-only.
+* `EmailPasswordResetNotifier` (prod): sends a real email with Spring's `JavaMailSender`,
+  configured with `SPRING_MAIL_HOST/PORT/USERNAME/PASSWORD`. It never logs the link.
+
+**My account** (`/account`): a logged-in user can update their email and change their
+password. Changing it requires the current password and deletes any outstanding reset links.
+The username always comes from the authenticated `Principal`, never from the form, so
+users can only change their own account.
+
+---
+
+## 12. Known limitations / possible improvements
 
 * `ddl-auto=update` creates the schema automatically; a real production system would use
   versioned migrations (Flyway or Liquibase).
 * No customer self-service booking page yet – the JSON availability API is the starting point for one.
-* No account lockout after repeated failed logins (failures are logged only).
+* No account lockout or rate limit on login and forgot-password requests (failures are logged only).
+* The API uses the session login. A public API would normally use tokens (e.g. OAuth2/JWT).
 * Pagination would be needed for very large customer lists.

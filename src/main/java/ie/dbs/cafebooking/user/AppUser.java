@@ -23,6 +23,10 @@ public class AppUser {
     @Column(name = "full_name", nullable = false, length = 100)
     private String fullName;
 
+    /** Where password reset links are sent. Nullable so older accounts still load. */
+    @Column(unique = true, length = 150)
+    private String email;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private Role role;
@@ -52,6 +56,9 @@ public class AppUser {
 
     public String getFullName() { return fullName; }
     public void setFullName(String fullName) { this.fullName = fullName; }
+
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
 
     public Role getRole() { return role; }
     public void setRole(Role role) { this.role = role; }

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('My account')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navigation('account')}"></nav>
+
+<main class="container narrow">
+    <div th:replace="~{fragments/layout :: messages}"></div>
+
+    <h1>My account</h1>
+    <p class="subtitle">
+        <span th:text="${account.fullName}">Name</span> ·
+        <span th:text="${account.username}">username</span> ·
+        <span th:text="${account.role}">ROLE</span>
+    </p>
+
+    <section class="card">
+        <h2>Email address</h2>
+        <p class="muted">Password reset links are sent here.</p>
+        <form th:action="@{/account/email}" th:object="${emailForm}" method="post" class="form" novalidate>
+            <div class="field">
+                <label for="email">Email</label>
+                <input id="email" type="email" maxlength="150" th:field="*{email}" th:errorclass="invalid">
+                <div class="error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></div>
+            </div>
+            <button type="submit" class="btn btn-secondary">Save email</button>
+        </form>
+    </section>
+
+    <section class="card">
+        <h2>Change password</h2>
+        <form th:action="@{/account/password}" th:object="${changePasswordForm}" method="post" class="form" novalidate>
+            <div class="field">
+                <label for="currentPassword">Current password</label>
+                <input id="currentPassword" name="currentPassword" type="password" autocomplete="current-password"
+                       th:classappend="${#fields.hasErrors('currentPassword')} ? 'invalid'">
+                <div class="error" th:if="${#fields.hasErrors('currentPassword')}" th:errors="*{currentPassword}"></div>
+            </div>
+            <div class="field">
+                <label for="newPassword">New password</label>
+                <input id="newPassword" name="newPassword" type="password" maxlength="72" autocomplete="new-password"
+                       th:classappend="${#fields.hasErrors('newPassword')} ? 'invalid'">
+                <small class="hint">At least 8 characters, with at least one letter and one number.</small>
+                <div class="error" th:if="${#fields.hasErrors('newPassword')}" th:errors="*{newPassword}"></div>
+            </div>
+            <div class="field">
+                <label for="confirmPassword">Confirm new password</label>
+                <input id="confirmPassword" name="confirmPassword" type="password" maxlength="72"
+                       autocomplete="new-password"
+                       th:classappend="${#fields.hasErrors('confirmPassword')} ? 'invalid'">
+                <div class="error" th:if="${#fields.hasErrors('confirmPassword')}" th:errors="*{confirmPassword}"></div>
+            </div>
+            <button type="submit" class="btn btn-primary">Change password</button>
+        </form>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

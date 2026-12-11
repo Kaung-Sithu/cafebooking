@@ -3,15 +3,11 @@ package ie.dbs.cafebooking.api;
 import ie.dbs.cafebooking.booking.BookingService;
 import ie.dbs.cafebooking.common.BusinessRuleException;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Small read-only JSON API, e.g. for a future website widget or phone app.
@@ -19,6 +15,7 @@ import java.util.Map;
  *   GET /api/availability?date=2026-12-01&time=12:30&partySize=4
  *
  * Requires login (in Postman use Basic Auth with a staff account).
+ * Errors (e.g. a time that is not on a 30-minute slot) are returned as JSON by ApiExceptionHandler.
  */
 @RestController
 @RequestMapping("/api")
@@ -45,18 +42,5 @@ public class AvailabilityApiController {
         return bookingService.findAvailableTables(date, time, partySize).stream()
                 .map(t -> new AvailableTable(t.getId(), t.getTableNumber(), t.getSeats(), t.getArea().getLabel()))
                 .toList();
-    }
-
-    // These handlers apply only to this controller and return JSON instead of an HTML page.
-
-    @ExceptionHandler(BusinessRuleException.class)
-    public ResponseEntity<Map<String, String>> handleRule(BusinessRuleException ex) {
-        return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
-    }
-
-    @ExceptionHandler({MethodArgumentTypeMismatchException.class, MissingServletRequestParameterException.class})
-    public ResponseEntity<Map<String, String>> handleBadParams(Exception ex) {
-        return ResponseEntity.badRequest().body(Map.of(
-                "error", "Expected parameters: date=yyyy-MM-dd, time=HH:mm, partySize=number"));
     }
 }

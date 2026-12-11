@@ -49,6 +49,9 @@ public class DataSeeder implements CommandLineRunner {
     @Value("${app.admin.password}")
     private String adminPassword;
 
+    @Value("${app.admin.email:admin@cafebooking.local}")
+    private String adminEmail;
+
     @Value("${app.staff.password:}")
     private String staffPassword;
 
@@ -77,17 +80,35 @@ public class DataSeeder implements CommandLineRunner {
 
     private void seedUsers() {
         if (userRepository.count() > 0) {
+            addMissingAdminEmail();
             return;
         }
-        userRepository.save(new AppUser(adminUsername, passwordEncoder.encode(adminPassword),
-                "Café Manager", Role.ADMIN));
+        AppUser admin = new AppUser(adminUsername, passwordEncoder.encode(adminPassword), "Café Manager", Role.ADMIN);
+        admin.setEmail(adminEmail);
+        userRepository.save(admin);
         log.info("Created initial admin account '{}'", adminUsername);
 
         if (staffPassword != null && !staffPassword.isBlank()) {
-            userRepository.save(new AppUser("staff", passwordEncoder.encode(staffPassword),
-                    "Front of House", Role.STAFF));
+            AppUser staff = new AppUser("staff", passwordEncoder.encode(staffPassword), "Front of House", Role.STAFF);
+            staff.setEmail("staff@cafebooking.local");
+            userRepository.save(staff);
             log.info("Created initial staff account 'staff'");
         }
+    }
+
+    /**
+     * Accounts created before the email column existed have no email, so they
+     * could never receive a reset link. Give the first admin the configured email.
+     */
+    private void addMissingAdminEmail() {
+        userRepository.findByUsernameIgnoreCase(adminUsername)
+                .filter(admin -> admin.getEmail() == null)
+                .filter(admin -> !userRepository.existsByEmailIgnoreCase(adminEmail))
+                .ifPresent(admin -> {
+                    admin.setEmail(adminEmail);
+                    userRepository.save(admin);
+                    log.info("Added email address to existing admin account '{}'", adminUsername);
+                });
     }
 
     private void seedSampleData() {

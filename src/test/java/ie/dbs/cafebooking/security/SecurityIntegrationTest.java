@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
@@ -37,10 +38,29 @@ class SecurityIntegrationTest {
     }
 
     @Test
-    void anonymousUserIsRedirectedToLogin() throws Exception {
-        mvc.perform(get("/bookings"))
+    void anonymousBrowserIsRedirectedToLogin() throws Exception {
+        // A browser asks for HTML, so Spring Security redirects it to the login page.
+        mvc.perform(get("/bookings").accept(MediaType.TEXT_HTML))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrlPattern("**/login"));
+                .andExpect(redirectedUrl("/login"));
+    }
+
+    @Test
+    void anonymousApiClientGets401() throws Exception {
+        // A non-browser client (no HTML Accept header) gets 401 instead of a redirect.
+        mvc.perform(get("/api/bookings"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void forgotPasswordPagesArePublic() throws Exception {
+        mvc.perform(get("/forgot-password")).andExpect(status().isOk());
+        mvc.perform(get("/reset-password").param("token", "not-a-real-token")).andExpect(status().isOk());
+    }
+
+    @Test
+    void healthCheckIsPublic() throws Exception {
+        mvc.perform(get("/actuator/health")).andExpect(status().isOk());
     }
 
     @Test

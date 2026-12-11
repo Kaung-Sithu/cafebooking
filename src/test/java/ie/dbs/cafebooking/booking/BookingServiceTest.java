@@ -101,6 +101,32 @@ class BookingServiceTest {
     }
 
     @Test
+    void acceptsPartyExactlyMatchingTableSeats() {
+        // Boundary: 4 guests on a 4-seat table is allowed (5 would not be)
+        customerAndTableExist();
+        when(bookingRepository.findByCafeTableIdAndBookingDateAndStatusIn(eq(10L), eq(TOMORROW), anyCollection()))
+                .thenReturn(List.of());
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Booking saved = service.createBooking(form(TOMORROW, "12:00", 4), "staff");
+
+        assertThat(saved.getPartySize()).isEqualTo(4);
+    }
+
+    @Test
+    void acceptsLastSeatingAt1930() {
+        // Boundary: 19:30 is the last allowed start (20:00 is rejected in rejectsTimeOutsideOpeningHours)
+        customerAndTableExist();
+        when(bookingRepository.findByCafeTableIdAndBookingDateAndStatusIn(eq(10L), eq(TOMORROW), anyCollection()))
+                .thenReturn(List.of());
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Booking saved = service.createBooking(form(TOMORROW, "19:30", 2), "staff");
+
+        assertThat(saved.getEndTime()).isEqualTo(LocalTime.of(21, 0));
+    }
+
+    @Test
     void rejectsOverlappingBookingOnSameTable() {
         customerAndTableExist();
         when(bookingRepository.findByCafeTableIdAndBookingDateAndStatusIn(eq(10L), eq(TOMORROW), anyCollection()))

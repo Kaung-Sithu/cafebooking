@@ -27,7 +27,8 @@
     </div>
     <div class="nav-user" th:if="${currentUser != null}">
         <span>
-            <span th:text="${currentUser}">user</span>
+            <a th:href="@{/account}" th:classappend="${active == 'account'} ? 'active'"
+               th:text="${currentUser}" title="My account">user</a>
             <span class="role-tag" th:text="${isAdmin} ? 'Admin' : 'Staff'">Staff</span>
         </span>
         <form th:action="@{/logout}" method="post">

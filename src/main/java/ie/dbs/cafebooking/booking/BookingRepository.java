@@ -8,6 +8,9 @@ import java.util.List;
 
 public interface BookingRepository extends JpaRepository<Booking, Long> {
 
+    /** Every booking in date/time order (API collection). */
+    List<Booking> findAllByOrderByBookingDateAscStartTimeAsc();
+
     /** Daily booking sheet. */
     List<Booking> findByBookingDateOrderByStartTimeAscCafeTableTableNumberAsc(LocalDate date);
 

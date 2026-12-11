@@ -57,8 +57,17 @@ If Maven reports that it cannot find Spring Boot `4.1.1`, change the `<version>`
 `<parent>` in `pom.xml` to the 4.x version your IntelliJ project wizard offers, then reload Maven.
 
 ### Running the tests
-Right-click `src/test/java` → **Run 'All Tests'**, or `mvn test`.
+Right-click `src/test/java` → **Run 'All Tests'**, or `./mvnw test`.
 Tests use an in-memory H2 database, so PostgreSQL does not need to be running.
+
+### Trying "forgot password" locally
+There is no mail server in development, so the reset email is **printed in the IntelliJ
+Run console** instead of being sent. Log out → *Forgot your password?* → enter `staff` →
+copy the link from the `DEV EMAIL` block in the console into the browser.
+(In production the same email is really sent, see §5.)
+
+### Testing the REST API
+Open `http/booking-api.http` and click **Run All Requests in File** while the app is running.
 
 ---
 
@@ -67,6 +76,8 @@ Tests use an in-memory H2 database, so PostgreSQL does not need to be running.
 | Feature | STAFF | ADMIN |
 |---|:-:|:-:|
 | Log in / log out | ✔ | ✔ |
+| Forgot password (email reset link) – no login needed | ✔ | ✔ |
+| My account: change own password and email | ✔ | ✔ |
 | Dashboard (today's bookings, guests, next bookings) | ✔ | ✔ |
 | Customers: list, search, view history, add, edit | ✔ | ✔ |
 | Customers: delete (only if no bookings) | | ✔ |
@@ -75,7 +86,8 @@ Tests use an in-memory H2 database, so PostgreSQL does not need to be running.
 | Tables: view | ✔ | ✔ |
 | Tables: add, edit, deactivate, delete | | ✔ |
 | Staff accounts: add, enable/disable, delete | | ✔ |
-| JSON API `GET /api/availability` | ✔ | ✔ |
+| JSON API: read bookings `GET /api/bookings`, free tables `GET /api/availability` | ✔ | ✔ |
+| JSON API: create / update / delete bookings (`POST/PUT/DELETE /api/bookings`) | | ✔ |
 
 ---
 
@@ -87,9 +99,10 @@ src/main/java/ie/dbs/cafebooking
 ├── booking/      Booking entity, BookingStatus, BookingPolicy, form DTO, repository, service, controller
 ├── customer/     Customer entity, form DTO, repository, service, controller
 ├── table/        CafeTable entity, TableArea, form DTO, repository, service, controller
-├── user/         AppUser entity, Role, form DTO, repository, service, controller
+├── user/         AppUser entity, Role, PasswordPolicy, form DTO, repository, service, controller
+├── account/      Forgot/reset password (PasswordResetToken, service, notifiers), My account page
 ├── security/     SecurityConfig, AppUserDetailsService, AuthenticationEventLogger
-├── api/          AvailabilityApiController (JSON)
+├── api/          BookingApiController, AvailabilityApiController, ApiExceptionHandler (JSON)
 ├── home/         Dashboard + login page
 ├── common/       Exceptions, GlobalExceptionHandler, GlobalModelAttributes, FormErrors
 └── config/       AppConfig (Clock), DataSeeder
@@ -98,8 +111,10 @@ src/main/resources
 ├── application.properties         shared settings (values from environment variables)
 ├── application-dev.properties     local development
 ├── application-prod.properties    deployment
-├── templates/   fragments/layout.html, booking/, customer/, table/, user/, error/, home, login
+├── templates/   fragments/layout.html, account/, booking/, customer/, table/, user/, error/, home, login
 └── static/      css/style.css, js/app.js
+
+http/booking-api.http                IntelliJ HTTP Client tests for the REST API
 ```
 
 Each feature package follows **Controller → Service → Repository → Entity**, the
@@ -118,19 +133,41 @@ jar runs anywhere:
 | `DB_URL` | e.g. `jdbc:postgresql://host:5432/cafe_booking` | ✔ |
 | `DB_USERNAME`, `DB_PASSWORD` | database login | ✔ |
 | `ADMIN_PASSWORD` | password for the first admin account | ✔ |
+| `APP_BASE_URL` | public address used in reset-password links, e.g. `https://cafe.example.com` | ✔ |
+| `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | SMTP server for reset emails | ✔ (to send emails) |
+| `APP_MAIL_ENABLED` | `false` prints reset emails to the log instead (local testing only) | |
 | `PORT` | HTTP port (default 8080) | |
-| `DDL_AUTO` | Hibernate schema mode (default `update`) | |
+| `DDL_AUTO` | Hibernate schema mode (prod default `validate`; use `update` once on an empty database) | |
 
-The prod profile turns on template caching, secure (HTTPS-only) session cookies,
-file logging to `logs/cafebooking.log`, and turns off demo data.
-It **refuses to start** if the database or admin password variables are missing.
+| Setting | dev | prod |
+|---|---|---|
+| Database credentials | local defaults or environment variables | environment variables only |
+| `ddl-auto` | `update` (changes the schema) | `validate` (only checks it) |
+| `show-sql` | `true` | `false` |
+| Logging (our package) | DEBUG, console | INFO, console + `logs/cafebooking.log` |
+| Demo data / dev accounts | yes | no |
+| Session cookie | normal | `Secure` (HTTPS only) |
+| Reset emails | printed in the console | sent by SMTP |
 
-**Option A – plain jar**
+The prod profile **refuses to start** if the database, admin password or base URL
+variables are missing. `GET /actuator/health` (public) returns `{"status":"UP"}` when the
+app and its database are working. Deployment platforms use it as a health check.
+
+**Option A – build a JAR with the Maven Wrapper and run it outside IntelliJ**
 ```bash
-mvn clean package
-SPRING_PROFILES_ACTIVE=prod DB_URL=... DB_USERNAME=... DB_PASSWORD=... ADMIN_PASSWORD=... \
-  java -jar target/cafebooking-1.0.0.jar
+# 1. Build (runs the tests; wait for BUILD SUCCESS)
+./mvnw clean package          # Windows: .\mvnw.cmd clean package
+
+# 2. Run the JAR (PostgreSQL runs separately - it is not inside the JAR)
+java -jar target/cafebooking-1.0.0.jar                    # dev profile, local database
+
+# prod profile: set the variables first (they apply to this terminal only)
+export SPRING_PROFILES_ACTIVE=prod DB_URL=jdbc:postgresql://localhost:5432/cafe_booking_prod \
+       DB_USERNAME=... DB_PASSWORD=... ADMIN_PASSWORD=... APP_BASE_URL=http://localhost:8080 \
+       APP_MAIL_ENABLED=false DDL_AUTO=update   # update only for the first run on an empty DB
+java -jar target/cafebooking-1.0.0.jar
 ```
+Port 8080 busy? Add `--server.port=9090`.
 
 **Option B – Docker (app + PostgreSQL)**
 ```bash
@@ -142,13 +179,12 @@ docker compose up --build
 
 ## 6. Git workflow
 
+The project is on GitHub. After each piece of work:
 ```bash
-git init
+git status                      # check only the intended files changed - no passwords!
 git add .
-git commit -m "Initial commit: café booking system"
-git branch -M main
-git remote add origin https://github.com/<your-username>/cafebooking.git
-git push -u origin main
+git commit -m "Add REST API for booking domain"
+git push
 ```
 Work on a feature branch per piece of work (`git checkout -b feature/booking-status`),
 commit small, meaningful changes, and merge to `main` when the feature works.

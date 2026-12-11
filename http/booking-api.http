@@ -1,0 +1,213 @@
+### =====================================================================
+### Booking REST API tests (IntelliJ HTTP Client)
+###
+### How to run:
+###  1. Start the app in IntelliJ (dev profile, demo data loaded).
+###  2. Open this file and click "Run All Requests in File" (double green arrow at the top),
+###     or run the requests one by one from top to bottom.
+###
+### Security (as in the final lecture): the API uses the same login session as the
+### website, and CSRF protection stays ON. So requests 1-3 log in like a browser:
+### they read the CSRF token from the HTML page, log in, and keep the session cookie.
+### Modifying requests (POST/PUT/DELETE) then send the token in the X-CSRF-TOKEN header.
+###
+### Demo data used: customer id 1 (Aoife Murphy), table id 3 (Table 3, 4 seats).
+### Dev-only password below - never put a real password in a committed file.
+### =====================================================================
+
+@baseUrl = http://localhost:8080
+@adminPassword = Admin12345
+
+### 1. Open the login page and read its CSRF token
+GET {{baseUrl}}/login
+
+> {%
+    const match = response.body.match(/name="_csrf" value="([^"]+)"/);
+    client.global.set("csrf", match[1]);
+    // A booking date 14 days from today, so it is never in the past
+    const d = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+    client.global.set("bookingDate", d.toISOString().substring(0, 10));
+%}
+
+### 2. Log in as admin (the session cookie is kept for the following requests)
+POST {{baseUrl}}/login
+Content-Type: application/x-www-form-urlencoded
+
+username=admin&password={{adminPassword}}&_csrf={{csrf}}
+
+### 3. Spring Security issues a new CSRF token after login - read it from the dashboard
+GET {{baseUrl}}/
+
+> {%
+    const match = response.body.match(/name="_csrf" value="([^"]+)"/);
+    client.global.set("csrf", match[1]);
+    client.test("Logged in", () => client.assert(response.status === 200 && response.body.includes("Log out")));
+%}
+
+### ---------------------------------------------------------------------
+### Happy path
+### ---------------------------------------------------------------------
+
+### 4. GET collection -> 200 + JSON array
+GET {{baseUrl}}/api/bookings
+Accept: application/json
+
+> {%
+    client.test("200 and array", () => {
+        client.assert(response.status === 200);
+        client.assert(Array.isArray(response.body));
+    });
+%}
+
+### 5. POST create -> 201 Created + generated id + Location header
+POST {{baseUrl}}/api/bookings
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrf}}
+
+{
+  "customerId": 1,
+  "tableId": 3,
+  "bookingDate": "{{bookingDate}}",
+  "startTime": "12:00",
+  "partySize": 4,
+  "notes": "Created from the HTTP client"
+}
+
+> {%
+    client.test("201 Created", () => client.assert(response.status === 201));
+    client.global.set("bookingId", response.body.id);
+%}
+
+### 6. GET by id -> 200
+GET {{baseUrl}}/api/bookings/{{bookingId}}
+Accept: application/json
+
+> {% client.test("200 OK", () => client.assert(response.status === 200 && response.body.partySize === 4)); %}
+
+### 7. PUT update -> 200 with the new values
+PUT {{baseUrl}}/api/bookings/{{bookingId}}
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrf}}
+
+{
+  "customerId": 1,
+  "tableId": 3,
+  "bookingDate": "{{bookingDate}}",
+  "startTime": "12:30",
+  "partySize": 3,
+  "notes": "Updated from the HTTP client"
+}
+
+> {% client.test("200 and updated", () => client.assert(response.status === 200 && response.body.partySize === 3)); %}
+
+### 8. GET bookings for one day -> 200
+GET {{baseUrl}}/api/bookings?date={{bookingDate}}
+Accept: application/json
+
+### ---------------------------------------------------------------------
+### Invalid requests (expect 400 and NO row saved - check pgAdmin)
+### ---------------------------------------------------------------------
+
+### 9. Missing required fields -> 400 with fieldErrors
+POST {{baseUrl}}/api/bookings
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrf}}
+
+{
+  "notes": "customerId, tableId, bookingDate, startTime and partySize are missing"
+}
+
+> {% client.test("400", () => client.assert(response.status === 400 && response.body.fieldErrors !== undefined)); %}
+
+### 10. Customer that does not exist -> 400
+POST {{baseUrl}}/api/bookings
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrf}}
+
+{
+  "customerId": 999999,
+  "tableId": 3,
+  "bookingDate": "{{bookingDate}}",
+  "startTime": "15:00",
+  "partySize": 2
+}
+
+> {% client.test("400", () => client.assert(response.status === 400)); %}
+
+### 11. Party too big for the table (table 3 has 4 seats) -> 400
+POST {{baseUrl}}/api/bookings
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrf}}
+
+{
+  "customerId": 1,
+  "tableId": 3,
+  "bookingDate": "{{bookingDate}}",
+  "startTime": "16:00",
+  "partySize": 9
+}
+
+> {% client.test("400", () => client.assert(response.status === 400)); %}
+
+### 12. Double booking: table 3 is taken 12:30-14:00 by request 7 -> 400
+POST {{baseUrl}}/api/bookings
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrf}}
+
+{
+  "customerId": 1,
+  "tableId": 3,
+  "bookingDate": "{{bookingDate}}",
+  "startTime": "13:00",
+  "partySize": 2
+}
+
+> {% client.test("400", () => client.assert(response.status === 400)); %}
+
+### 13. Wrong time format -> 400
+POST {{baseUrl}}/api/bookings
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrf}}
+
+{
+  "customerId": 1,
+  "tableId": 3,
+  "bookingDate": "{{bookingDate}}",
+  "startTime": "lunchtime",
+  "partySize": 2
+}
+
+> {% client.test("400", () => client.assert(response.status === 400)); %}
+
+### 14. Booking id that does not exist -> 404
+GET {{baseUrl}}/api/bookings/999999
+Accept: application/json
+
+> {% client.test("404", () => client.assert(response.status === 404)); %}
+
+### ---------------------------------------------------------------------
+### Clean up
+### ---------------------------------------------------------------------
+
+### 15. DELETE -> 204 No Content
+DELETE {{baseUrl}}/api/bookings/{{bookingId}}
+X-CSRF-TOKEN: {{csrf}}
+
+> {% client.test("204", () => client.assert(response.status === 204)); %}
+
+### 16. GET the deleted booking -> 404
+GET {{baseUrl}}/api/bookings/{{bookingId}}
+Accept: application/json
+
+> {% client.test("404 after delete", () => client.assert(response.status === 404)); %}
+
+### ---------------------------------------------------------------------
+### Other endpoints
+### ---------------------------------------------------------------------
+
+### 17. Free tables for 2 people at 13:00 on the booking date
+GET {{baseUrl}}/api/availability?date={{bookingDate}}&time=13:00&partySize=2
+Accept: application/json
+
+### 18. Health check (public, no login needed)
+GET {{baseUrl}}/actuator/health

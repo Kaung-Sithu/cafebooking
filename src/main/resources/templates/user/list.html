@@ -18,12 +18,13 @@
     <section class="card">
         <table class="data-table">
             <thead>
-            <tr><th>Username</th><th>Name</th><th>Role</th><th>Status</th><th>Actions</th></tr>
+            <tr><th>Username</th><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Actions</th></tr>
             </thead>
             <tbody>
             <tr th:each="u : ${users}" th:classappend="${!u.enabled} ? 'row-inactive'">
                 <td th:text="${u.username}"></td>
                 <td th:text="${u.fullName}"></td>
+                <td th:text="${u.email} ?: '—'"></td>
                 <td th:text="${u.role}"></td>
                 <td th:text="${u.enabled} ? 'Enabled' : 'Disabled'"></td>
                 <td class="actions">
