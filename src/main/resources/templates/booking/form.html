@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<!-- One template for both Create and Edit: bookingId is only present when editing. -->
+<head th:replace="~{fragments/layout :: head(${bookingId == null ? 'New booking' : 'Edit booking'})}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navigation('bookings')}"></nav>
+
+<main class="container narrow">
+    <h1 th:text="${bookingId == null} ? 'New booking' : 'Edit booking'">New booking</h1>
+    <p class="subtitle" th:text="'Each booking holds the table for ' + ${durationMinutes} + ' minutes.'"></p>
+
+    <section class="card">
+        <form th:action="${bookingId == null} ? @{/bookings} : @{/bookings/{id}(id=${bookingId})}"
+              th:object="${bookingForm}" method="post" class="form" novalidate>
+
+            <!-- Errors not tied to one field (e.g. "Only confirmed bookings can be edited") -->
+            <div class="alert alert-error" th:if="${#fields.hasGlobalErrors()}">
+                <p th:each="err : ${#fields.globalErrors()}" th:text="${err}"></p>
+            </div>
+
+            <div class="field">
+                <label for="customerId">Customer</label>
+                <select id="customerId" th:field="*{customerId}" th:errorclass="invalid">
+                    <option value="">Select customer</option>
+                    <option th:each="c : ${customers}" th:value="${c.id}"
+                            th:text="${c.fullName} + ' (' + ${c.phone} + ')'"></option>
+                </select>
+                <small class="hint">Not listed? <a th:href="@{/customers/new}">Add a new customer</a> first.</small>
+                <div class="error" th:if="${#fields.hasErrors('customerId')}" th:errors="*{customerId}"></div>
+            </div>
+
+            <div class="field-row">
+                <div class="field">
+                    <label for="bookingDate">Date</label>
+                    <input id="bookingDate" type="date" th:field="*{bookingDate}" th:errorclass="invalid">
+                    <div class="error" th:if="${#fields.hasErrors('bookingDate')}" th:errors="*{bookingDate}"></div>
+                </div>
+                <div class="field">
+                    <label for="startTime">Start time</label>
+                    <select id="startTime" th:field="*{startTime}" th:errorclass="invalid">
+                        <option value="">Select time</option>
+                        <option th:each="slot : ${timeSlots}" th:value="${slot}" th:text="${slot}"></option>
+                    </select>
+                    <div class="error" th:if="${#fields.hasErrors('startTime')}" th:errors="*{startTime}"></div>
+                </div>
+                <div class="field">
+                    <label for="partySize">Guests</label>
+                    <input id="partySize" type="number" min="1" max="12" th:field="*{partySize}" th:errorclass="invalid">
+                    <div class="error" th:if="${#fields.hasErrors('partySize')}" th:errors="*{partySize}"></div>
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="tableId">Table</label>
+                <select id="tableId" th:field="*{tableId}" th:errorclass="invalid">
+                    <option value="">Select table</option>
+                    <option th:each="t : ${tables}" th:value="${t.id}" th:text="${t.displayName}"></option>
+                </select>
+                <div class="error" th:if="${#fields.hasErrors('tableId')}" th:errors="*{tableId}"></div>
+            </div>
+
+            <div class="field">
+                <label for="notes">Notes <span class="muted">(optional)</span></label>
+                <textarea id="notes" rows="3" maxlength="500" th:field="*{notes}" th:errorclass="invalid"
+                          placeholder="e.g. high chair, allergy, birthday"></textarea>
+                <div class="error" th:if="${#fields.hasErrors('notes')}" th:errors="*{notes}"></div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary"
+                        th:text="${bookingId == null} ? 'Confirm booking' : 'Save changes'">Save</button>
+                <a class="btn btn-secondary" th:href="@{/bookings}">Cancel</a>
+            </div>
+        </form>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

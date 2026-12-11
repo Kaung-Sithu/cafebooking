@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Dashboard')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navigation('home')}"></nav>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: messages}"></div>
+
+    <div class="page-header">
+        <div>
+            <h1>Today</h1>
+            <p class="subtitle" th:text="${#temporals.format(today, 'EEEE d MMMM yyyy')}">Monday 1 December</p>
+        </div>
+        <a class="btn btn-primary" th:href="@{/bookings/new}">+ New booking</a>
+    </div>
+
+    <section class="stats">
+        <div class="stat-card">
+            <span class="stat-value" th:text="${todayBookingCount}">0</span>
+            <span class="stat-label">Bookings today</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-value" th:text="${todayCovers}">0</span>
+            <span class="stat-label">Guests expected</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-value" th:text="${activeTableCount}">0</span>
+            <span class="stat-label">Tables in use</span>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Next confirmed bookings</h2>
+        <table class="data-table">
+            <thead>
+            <tr><th>Date</th><th>Time</th><th>Customer</th><th>Table</th><th>Guests</th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="b : ${upcoming}">
+                <td th:text="${#temporals.format(b.bookingDate, 'EEE d MMM')}"></td>
+                <td th:text="${b.startTime}"></td>
+                <td><a th:href="@{/customers/{id}(id=${b.customer.id})}" th:text="${b.customer.fullName}"></a></td>
+                <td th:text="${b.cafeTable.tableNumber}"></td>
+                <td th:text="${b.partySize}"></td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(upcoming)}">
+                <td colspan="5" class="empty">No upcoming bookings.</td>
+            </tr>
+            </tbody>
+        </table>
+        <p><a th:href="@{/bookings}">Open the booking sheet →</a></p>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

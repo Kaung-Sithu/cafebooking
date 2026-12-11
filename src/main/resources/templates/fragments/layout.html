@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<!--
+  Reusable page parts. Pages include them with, for example:
+    <head th:replace="~{fragments/layout :: head('Bookings')}"></head>
+    <nav th:replace="~{fragments/layout :: navigation('bookings')}"></nav>
+-->
+
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${title} + ' | Café Booking'">Café Booking</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <script th:src="@{/js/app.js}" defer></script>
+</head>
+
+<body>
+
+<nav th:fragment="navigation(active)" class="topnav">
+    <a class="brand" th:href="@{/}">☕ Café Booking</a>
+    <div class="nav-links" th:if="${currentUser != null}">
+        <a th:href="@{/}" th:classappend="${active == 'home'} ? 'active'">Dashboard</a>
+        <a th:href="@{/bookings}" th:classappend="${active == 'bookings'} ? 'active'">Bookings</a>
+        <a th:href="@{/customers}" th:classappend="${active == 'customers'} ? 'active'">Customers</a>
+        <a th:href="@{/tables}" th:classappend="${active == 'tables'} ? 'active'">Tables</a>
+        <a th:if="${isAdmin}" th:href="@{/users}" th:classappend="${active == 'users'} ? 'active'">Staff accounts</a>
+    </div>
+    <div class="nav-user" th:if="${currentUser != null}">
+        <span>
+            <span th:text="${currentUser}">user</span>
+            <span class="role-tag" th:text="${isAdmin} ? 'Admin' : 'Staff'">Staff</span>
+        </span>
+        <form th:action="@{/logout}" method="post">
+            <button type="submit" class="btn btn-link">Log out</button>
+        </form>
+    </div>
+</nav>
+
+<!-- Flash messages added with RedirectAttributes.addFlashAttribute(...) -->
+<div th:fragment="messages">
+    <div class="alert alert-success" th:if="${successMessage}" th:text="${successMessage}"></div>
+    <div class="alert alert-error" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+</div>
+
+<footer th:fragment="footer" class="footer">
+    Café Booking System · B7IS134 Advanced Web Development
+</footer>
+
+</body>
+</html>

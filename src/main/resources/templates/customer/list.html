@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Customers')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navigation('customers')}"></nav>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: messages}"></div>
+
+    <div class="page-header">
+        <div>
+            <h1>Customers</h1>
+            <p class="subtitle" th:text="${#lists.size(customers)} + ' customer(s)'"></p>
+        </div>
+        <a class="btn btn-primary" th:href="@{/customers/new}">+ Add customer</a>
+    </div>
+
+    <form th:action="@{/customers}" method="get" class="toolbar">
+        <label for="q" class="sr-only">Search by name</label>
+        <input id="q" type="search" name="q" th:value="${q}" placeholder="Search by name" maxlength="100">
+        <button type="submit" class="btn btn-secondary">Search</button>
+        <a th:if="${q != null and !#strings.isEmpty(q)}" class="btn btn-link" th:href="@{/customers}">Clear</a>
+    </form>
+
+    <section class="card">
+        <table class="data-table">
+            <thead>
+            <tr><th>Name</th><th>Email</th><th>Phone</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="c : ${customers}">
+                <td><a th:href="@{/customers/{id}(id=${c.id})}" th:text="${c.fullName}"></a></td>
+                <td th:text="${c.email}"></td>
+                <td th:text="${c.phone}"></td>
+                <td class="actions">
+                    <a class="btn btn-small btn-success" th:href="@{/bookings/new(customerId=${c.id})}">Book</a>
+                    <a class="btn btn-small btn-secondary" th:href="@{/customers/{id}/edit(id=${c.id})}">Edit</a>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(customers)}">
+                <td colspan="4" class="empty">No customers found.</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

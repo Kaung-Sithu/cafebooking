@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Add account')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navigation('users')}"></nav>
+
+<main class="container narrow">
+    <h1>Add staff account</h1>
+
+    <section class="card">
+        <form th:action="@{/users}" th:object="${userForm}" method="post" class="form" novalidate>
+
+            <div class="field">
+                <label for="username">Username</label>
+                <input id="username" type="text" maxlength="30" autocomplete="off"
+                       th:field="*{username}" th:errorclass="invalid">
+                <div class="error" th:if="${#fields.hasErrors('username')}" th:errors="*{username}"></div>
+            </div>
+
+            <div class="field">
+                <label for="fullName">Full name</label>
+                <input id="fullName" type="text" maxlength="100" th:field="*{fullName}" th:errorclass="invalid">
+                <div class="error" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}"></div>
+            </div>
+
+            <div class="field">
+                <label for="password">Temporary password</label>
+                <!-- th:field is not used here so the password is never echoed back into the page -->
+                <input id="password" name="password" type="password" maxlength="72" autocomplete="new-password"
+                       th:classappend="${#fields.hasErrors('password')} ? 'invalid'">
+                <small class="hint">At least 8 characters, with at least one letter and one number.</small>
+                <div class="error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></div>
+            </div>
+
+            <div class="field">
+                <label for="role">Role</label>
+                <select id="role" th:field="*{role}">
+                    <option th:each="r : ${roles}" th:value="${r}" th:text="${r}"></option>
+                </select>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Create account</button>
+                <a class="btn btn-secondary" th:href="@{/users}">Cancel</a>
+            </div>
+        </form>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

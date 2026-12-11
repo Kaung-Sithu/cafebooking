@@ -1,0 +1,18 @@
+# Build output
+target/
+
+# IntelliJ
+.idea/
+*.iml
+out/
+
+# Logs
+logs/
+*.log
+
+# Secrets - never commit
+.env
+
+# OS
+.DS_Store
+Thumbs.db

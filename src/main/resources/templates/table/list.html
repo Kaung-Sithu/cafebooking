@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Tables')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navigation('tables')}"></nav>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: messages}"></div>
+
+    <div class="page-header">
+        <div>
+            <h1>Tables</h1>
+            <p class="subtitle">Inactive tables are kept for history but cannot be booked.</p>
+        </div>
+        <a th:if="${isAdmin}" class="btn btn-primary" th:href="@{/tables/new}">+ Add table</a>
+    </div>
+
+    <section class="card">
+        <table class="data-table">
+            <thead>
+            <tr><th>Table</th><th>Seats</th><th>Area</th><th>Status</th><th th:if="${isAdmin}">Actions</th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="t : ${tables}" th:classappend="${!t.active} ? 'row-inactive'">
+                <td th:text="${t.tableNumber}"></td>
+                <td><span class="badge badge-info" th:text="${t.seats}"></span></td>
+                <td th:text="${t.area.label}"></td>
+                <td th:text="${t.active} ? 'Active' : 'Inactive'"></td>
+                <td th:if="${isAdmin}" class="actions">
+                    <a class="btn btn-small btn-secondary" th:href="@{/tables/{id}/edit(id=${t.id})}">Edit</a>
+                    <form th:action="@{/tables/{id}/delete(id=${t.id})}" method="post"
+                          data-confirm="Delete this table?">
+                        <button type="submit" class="btn btn-small btn-danger">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(tables)}">
+                <td colspan="5" class="empty">No tables set up yet.</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

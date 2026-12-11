@@ -1,0 +1,36 @@
+# Runs the app and PostgreSQL together, as they would run on a server.
+#   1. cp .env.example .env   and set real passwords
+#   2. docker compose up --build
+#   3. open http://localhost:8080
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: cafe_booking
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d cafe_booking"]
+      interval: 5s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://db:5432/cafe_booking
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      # Only for local testing over plain http; remove when served over HTTPS
+      SERVER_SERVLET_SESSION_COOKIE_SECURE: "false"
+
+volumes:
+  pgdata:

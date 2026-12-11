@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${tableId == null ? 'Add table' : 'Edit table'})}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navigation('tables')}"></nav>
+
+<main class="container narrow">
+    <h1 th:text="${tableId == null} ? 'Add table' : 'Edit table'">Add table</h1>
+
+    <section class="card">
+        <form th:action="${tableId == null} ? @{/tables} : @{/tables/{id}(id=${tableId})}"
+              th:object="${tableForm}" method="post" class="form" novalidate>
+
+            <div class="alert alert-error" th:if="${#fields.hasGlobalErrors()}">
+                <p th:each="err : ${#fields.globalErrors()}" th:text="${err}"></p>
+            </div>
+
+            <div class="field-row">
+                <div class="field">
+                    <label for="tableNumber">Table number</label>
+                    <input id="tableNumber" type="number" min="1" max="999" th:field="*{tableNumber}" th:errorclass="invalid">
+                    <div class="error" th:if="${#fields.hasErrors('tableNumber')}" th:errors="*{tableNumber}"></div>
+                </div>
+                <div class="field">
+                    <label for="seats">Seats</label>
+                    <input id="seats" type="number" min="1" max="12" th:field="*{seats}" th:errorclass="invalid">
+                    <div class="error" th:if="${#fields.hasErrors('seats')}" th:errors="*{seats}"></div>
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="area">Area</label>
+                <select id="area" th:field="*{area}" th:errorclass="invalid">
+                    <option value="">Select area</option>
+                    <option th:each="a : ${areas}" th:value="${a}" th:text="${a.label}"></option>
+                </select>
+                <div class="error" th:if="${#fields.hasErrors('area')}" th:errors="*{area}"></div>
+            </div>
+
+            <div class="field checkbox">
+                <input id="active" type="checkbox" th:field="*{active}">
+                <label for="active">Active (available for bookings)</label>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Save</button>
+                <a class="btn btn-secondary" th:href="@{/tables}">Cancel</a>
+            </div>
+        </form>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

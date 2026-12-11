@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<!-- Used by GlobalExceptionHandler, and automatically by Spring Boot for errors
+     raised outside controllers (e.g. a 403 from Spring Security's URL rules). -->
+<head th:replace="~{fragments/layout :: head('Access denied')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navigation('')}"></nav>
+
+<main class="container narrow">
+    <section class="card error-card">
+        <p class="error-code" th:text="${status} ?: '403'">403</p>
+        <h1>Access denied</h1>
+        <p th:text="${message != null and !#strings.isEmpty(message)} ? ${message} : 'You do not have permission to view this page.'">You do not have permission to view this page.</p>
+        <p th:if="${reference}" class="muted">Reference: <code th:text="${reference}"></code></p>
+        <a class="btn btn-primary" th:href="@{/}">Back to dashboard</a>
+    </section>
+</main>
+</body>
+</html>

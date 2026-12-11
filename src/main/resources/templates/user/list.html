@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Staff accounts')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navigation('users')}"></nav>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: messages}"></div>
+
+    <div class="page-header">
+        <div>
+            <h1>Staff accounts</h1>
+            <p class="subtitle">Only managers (Admin) can see this page.</p>
+        </div>
+        <a class="btn btn-primary" th:href="@{/users/new}">+ Add account</a>
+    </div>
+
+    <section class="card">
+        <table class="data-table">
+            <thead>
+            <tr><th>Username</th><th>Name</th><th>Role</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="u : ${users}" th:classappend="${!u.enabled} ? 'row-inactive'">
+                <td th:text="${u.username}"></td>
+                <td th:text="${u.fullName}"></td>
+                <td th:text="${u.role}"></td>
+                <td th:text="${u.enabled} ? 'Enabled' : 'Disabled'"></td>
+                <td class="actions">
+                    <th:block th:if="${u.username != currentUser}">
+                        <form th:action="@{/users/{id}/toggle(id=${u.id})}" method="post">
+                            <button type="submit" class="btn btn-small btn-secondary"
+                                    th:text="${u.enabled} ? 'Disable' : 'Enable'">Disable</button>
+                        </form>
+                        <form th:action="@{/users/{id}/delete(id=${u.id})}" method="post"
+                              data-confirm="Delete this account?">
+                            <button type="submit" class="btn btn-small btn-danger">Delete</button>
+                        </form>
+                    </th:block>
+                    <span th:if="${u.username == currentUser}" class="muted">(you)</span>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>
